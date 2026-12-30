@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>My 2027: Consistent, Not Perfect</title>
+<meta name="theme-color" content="#4a1025">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Jost:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f6f0ee;--card:#fffbf9;--ink:#211b33;--mute:#6d6272;--wine:#7a1f3d;--deep:#4a1025;--night:#17213f;--line:#e4d7d5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#10152a;--card:#1a203a;--ink:#f3e9ea;--mute:#b4a8b9;--wine:#d9839c;--line:#333a5a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#10152a;--card:#1a203a;--ink:#f3e9ea;--mute:#b4a8b9;--wine:#d9839c;--line:#333a5a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Jost,system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:16px 16px 110px}
+h1,h2,h3{font-family:'Cormorant Garamond',Georgia,serif;line-height:1.15;margin:0 0 8px}h1{font-size:2.2rem}h2{font-size:1.6rem;margin-top:26px}h3{font-size:1.25rem}
+.hero{background:linear-gradient(160deg,#4a1025,#17213f);color:#fbeee9;border-radius:180px 180px 18px 18px;padding:28px 20px 20px;text-align:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.row{display:flex;gap:8px;align-items:center;padding:6px 0}.row>input[type=text],.grow{flex:1;min-width:0}
+input,textarea,select{font:inherit;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--line);padding:6px 2px;width:100%}textarea{border:1px solid var(--line);border-radius:10px;padding:8px;min-height:70px}select{background:var(--card)}
+input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:#7a1f3d}
+input[type=date]{width:auto;font-size:.85rem}
+button{font:inherit;cursor:pointer;border:1px solid var(--wine);background:transparent;color:var(--wine);border-radius:30px;padding:7px 14px}
+button.x{border:0;color:var(--mute);padding:4px 8px}
+nav{position:fixed;left:0;right:0;bottom:0;background:#17213f;display:flex;overflow-x:auto;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
+nav a{flex:1;color:#cfc6dc;text-decoration:none;text-align:center;font-size:.75rem;padding:8px 4px;border-radius:10px}nav a.on{background:#7a1f3d;color:#fff}
+progress{width:100%;height:9px;accent-color:#9b2c50}small,.m{color:var(--mute)}
+.bars{display:flex;gap:6px;align-items:flex-end;height:130px}.bars div{flex:1;text-align:center;font-size:.7rem}.bars i{display:block;background:#9b2c50;border-radius:5px 5px 0 0;min-height:2px}
+#toast{position:fixed;left:16px;right:16px;bottom:90px;background:#7a1f3d;color:#fff;padding:12px;border-radius:12px;text-align:center}#toast:empty{display:none}
+</style></head><body><main id="app"></main><nav id="nav"></nav><div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s),KEY='my2027';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return d};
+let day=iso(new Date());
+const G=(cat,title,why,ms)=>({cat,title,why,ms:ms.split(';').map(x=>{const[t,d]=x.split('|');return{t,d,done:false}})});
+const T=(t,w='all')=>({t,w});
+const seed=()=>({motto:'It’s fine. You can just continue.',theme:'Consistent, Not Perfect',
+name:'',goals:[],tasks:[],
+log:{},journal:{},months:{},week:{},lists:{},target:11.5,sessions:[]});
+let S,canSave=true;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){canSave=false}
+S=S||seed();S.name=S.name||'';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('This browser is not saving. Open the app in Chrome.')}};
+let tm;const toast=m=>{$('#toast').textContent=m;clearTimeout(tm);tm=setTimeout(()=>$('#toast').textContent='',3500)};
+const at=p=>p.split('.').reduce((o,k)=>o[k],S);
+const tasksFor=d=>S.tasks.filter(t=>t.w==='all'||t.w.includes(new Date(d+'T12:00').getDay()));
+const pct=d=>{const l=S.log[d];if(!l)return 0;const a=tasksFor(d);return a.length?Math.round(100*a.filter(t=>l[t.t]).length/a.length):0};
+const gp=g=>g.ms.length?Math.round(100*g.ms.filter(m=>m.done).length/g.ms.length):0;
+const streak=name=>{let n=0,i=0;const ok=d=>name?S.log[d]?.[name]:pct(d)>0;if(!ok(iso(ago(0))))i=1;while(i<400){const d=iso(ago(i++));if(name&&!tasksFor(d).some(t=>t.t===name))continue;if(!ok(d))break;n++}return n};
+const inp=(p,cls='',ph='')=>`<input type="text" class="${cls}" data-k="${p}" value="${esc(at(p))}" placeholder="${ph}" aria-label="${ph||'Edit'}">`;
+const area=(obj,k,label)=>`<label>${label}<textarea data-j="${obj}" data-f="${k}">${esc((S[obj.split('/')[0]][obj.split('/')[1]]||{})[k])}</textarea></label>`;
+const bar=v=>`<progress max="100" value="${v}">${v}%</progress>`;
+function list(name,title,ph){const a=S.lists[name]||[];return`<h2>${title}</h2><div class="card">${a.map((x,i)=>`<div class="row"><input type="checkbox" data-k="lists.${name}.${i}.done" ${x.done?'checked':''} aria-label="Done">${inp(`lists.${name}.${i}.t`)}<button class="x" data-a="del" data-p="lists.${name}" data-i="${i}" aria-label="Remove">✕</button></div>`).join('')}<div class="row"><input type="text" id="n-${name}" placeholder="${ph}"><button data-a="add" data-n="${name}">Add</button></div></div>`}
+const quotes=['Small steps still move you forward.','You do not need a perfect day to have a good one.','Speak to yourself as someone you respect.','Begin again. It counts.','Choose one thing and start.','Rest, then return.','Your effort today is evidence of growth.'];
+const V={
+home(){const p=pct(day),n=new Date(),left=Math.ceil((new Date(2027,0,1)-n)/864e5),last=new Date(n.getFullYear(),n.getMonth()+1,0).getDate();
+return`<div class="hero"><svg width="90" height="48" viewBox="0 0 90 48" fill="none" stroke="#e7b7a8" aria-hidden="true"><path d="M5 45h80M22 45a23 23 0 0 1 46 0M45 4v11M14 17l8 8M76 17l-8 8"/></svg><h1>Hello${S.name?', '+esc(S.name):''}</h1><div>${n.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div><h3>${esc(S.theme)}</h3><em>“${esc(S.motto)}”</em>${left>0?`<p>Your year begins in ${left} day${left>1?'s':''}.</p>`:''}</div>
+<div class="card"><h3>Today: ${p}% done</h3>${bar(p)}<small>${p===100?'You showed up fully. Celebrate that.':p?'Good start. Just continue.':quotes[n.getDay()]}</small><br><small>${streak()} day streak</small></div>
+${n.getDate()>last-3?'<div class="card"><h3>Time for your monthly reset</h3><a href="#reset">Reflect on this month</a></div>':''}
+${list('today-'+day,'Today’s 3 priorities','Add a priority')}
+<h2>Goals in focus</h2>${S.goals.filter(g=>gp(g)<100).slice(0,3).map(g=>`<div class="card"><b>${esc(g.title)}</b>${bar(gp(g))}</div>`).join('')}
+<div class="card"><label>Your name${inp('name')}</label>${S.goals.length?'':'<p>Bring your plan over: open <a href="#progress">Progress</a>, paste your backup and tap Restore.</p>'}</div>
+<p><a href="#journal">Journal</a> and <a href="#reset">Monthly reset</a></p>`},
+goals(){const done=S.goals.filter(g=>gp(g)===100).length;return`<h1>My goals</h1><p class="m">${done} completed, ${S.goals.length-done} in progress. Tap any text to edit it.</p>${S.goals.map((g,i)=>`<div class="card"><small>${esc(g.cat)}</small>${inp(`goals.${i}.title`)}${inp(`goals.${i}.why`,'','What success looks like')}${bar(gp(g))}${g.ms.map((m,j)=>`<div class="row"><input type="checkbox" data-k="goals.${i}.ms.${j}.done" ${m.done?'checked':''} aria-label="Done"><div class="grow">${inp(`goals.${i}.ms.${j}.t`,'','Milestone')}<input type="date" data-k="goals.${i}.ms.${j}.d" value="${m.d}" aria-label="Deadline">${!m.done&&m.d&&m.d<day?' <small>Pick a new date when ready</small>':''}</div><button class="x" data-a="del" data-p="goals.${i}.ms" data-i="${j}" aria-label="Remove">✕</button></div>`).join('')}<button data-a="ms" data-i="${i}">Add milestone</button> <button class="x" data-a="del" data-p="goals" data-i="${i}">Delete goal</button></div>`).join('')}<button data-a="goal">Add a goal</button>`},
+today(){const l=S.log[day]||{},p=pct(day);return`<h1>Daily routine</h1><input type="date" id="day" value="${day}" aria-label="Day"><div class="card"><h3>${p}% complete</h3>${bar(p)}${tasksFor(day).map(t=>{const i=S.tasks.indexOf(t);return`<div class="row"><input type="checkbox" data-t="${i}" ${l[t.t]?'checked':''} aria-label="${esc(t.t)}"><span class="grow">${esc(t.t)}<br><small>${streak(t.t)} streak</small></span><button class="x" data-a="del" data-p="tasks" data-i="${i}" aria-label="Remove">✕</button></div>`}).join('')}<div class="row"><input type="text" id="nt" placeholder="Add your own task"><select id="nw" aria-label="Repeat"><option value="all">Daily</option><option value="12345">School days</option><option value="06">Weekends</option></select><button data-a="task">Add</button></div></div>
+<small>Missed something? It’s fine. You can just continue.</small>${list('week','This week’s priorities','Academic, health or growth target')}<h2>Weekly review</h2><div class="card">${area('week/'+wk(),'won','What went well?')}${area('week/'+wk(),'hard','What was hard, and what will I adjust?')}${area('week/'+wk(),'check','Health and money check-in')}</div>`},
+study(){const h=S.sessions.filter(s=>s.d>=wk()).reduce((a,s)=>a+s.m,0)/60;return`<h1>Academic corner</h1><div class="card"><h3>${h.toFixed(1)} of ${S.target} hours this week</h3>${bar(Math.min(100,h/S.target*100||0))}<label>Weekly target (hours)<input type="number" step="0.5" min="1" data-k="target" value="${S.target}"></label></div>
+<div class="card"><h3>Log a study session</h3><input type="text" id="st" placeholder="Topic, e.g. the heart"><input type="number" id="sm" placeholder="Minutes"><button data-a="study">Save session</button>${S.sessions.slice(-5).reverse().map(s=>`<div class="row"><span class="grow">${esc(s.t)}<br><small>${s.d}, ${s.m} min</small></span><button class="x" data-a="del" data-p="sessions" data-i="${S.sessions.indexOf(s)}" aria-label="Remove">✕</button></div>`).join('')}</div>
+${list('plan','Study schedule','e.g. Mon 6pm: physiology')}${list('revise','Topics to revise','Add a topic')}${list('wins','Academic achievements','Record a win')}${list('words','Word bank','New word and meaning')}${list('korean','Korean notebook','Korean word and meaning')}`},
+journal(){const k='journal/'+day;return`<h1>Journal</h1><input type="date" id="day" value="${day}" aria-label="Day"><p class="m">Private to this phone’s browser.</p><div class="card">${['What did I learn about myself today?','What am I grateful for?','What could I have done better?','What am I proud of?','What do I need to let go of?','Did my actions match who I want to become?'].map((q,i)=>area(k,'q'+i,q)).join('')}</div><h2>Past entries</h2>${Object.keys(S.journal).sort().reverse().slice(0,30).map(d=>`<button data-a="open" data-d="${d}">${d}</button> `).join('')||'<small>Your entries will appear here.</small>'}`},
+progress(){const chart=a=>`<div class="card bars">${a.map(([l,v])=>`<div><i style="height:${v}px"></i>${l}<br>${v}%</div>`).join('')}</div>`,avg=ds=>ds.length?Math.round(ds.reduce((a,d)=>a+pct(d),0)/ds.length):0;
+const week=[6,5,4,3,2,1,0].map(i=>[ago(i).toLocaleDateString('en',{weekday:'short'}),pct(iso(ago(i)))]),ms=S.goals.flatMap(g=>g.ms),saved=(S.lists.savings||[]).reduce((a,x)=>a+(parseFloat(x.t.replace(/[^\d.]/g,''))||0),0);
+return`<h1>Progress</h1><div class="card">Today ${pct(iso(ago(0)))}%. Last 7 days ${avg([0,1,2,3,4,5,6].map(i=>iso(ago(i))))}%. Last 30 days ${avg([...Array(30).keys()].map(i=>iso(ago(i))))}%.<br>Milestones: ${ms.filter(m=>m.done).length} of ${ms.length}. Goals completed: ${S.goals.filter(g=>gp(g)===100).length} of ${S.goals.length}.</div><h2>This week</h2>${chart(week)}<h2>Months (average of active days)</h2>${chart([...Array(12).keys()].map(m=>['JFMAMJJASOND'[m],avg(Object.keys(S.log).filter(d=>d.startsWith('2027-'+String(m+1).padStart(2,'0'))))]))}<h2>Habit consistency, last 30 days</h2><div class="card">${S.tasks.map(t=>{const ds=[...Array(30).keys()].map(i=>iso(ago(i))).filter(d=>S.log[d]&&tasksFor(d).includes(t));return`${esc(t.t)}${bar(ds.length?ds.filter(d=>S.log[d][t.t]).length/ds.length*100:0)}`}).join('')}</div>${list('savings',`Savings log: ₦${saved.toLocaleString()} saved`,'Amount saved, e.g. 1000')}
+<h2>Backup</h2><div class="card"><small>Copy this text somewhere safe once a month. To restore, paste a backup and tap Restore.</small><textarea id="bk"></textarea><button data-a="backup">Show and copy backup</button> <button data-a="restore">Restore</button></div>`},
+reset(){const m=day.slice(0,7),k='months/'+m;return`<h1>Monthly reset</h1><input type="date" id="day" value="${day}" aria-label="Month"><div class="card">${area(k,'goals','My goals and milestones this month')}${area(k,'win','What will I celebrate?')}${area(k,'miss','What mistakes can I learn from, without blame?')}${area(k,'carry','What will I carry forward?')}${area(k,'next','My 3 new priorities, a new experience and a treat')}</div>`}};
+function wk(){const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);return iso(d)}
+const names={home:'Home',goals:'Goals',today:'Today',study:'Study',journal:'Journal',progress:'Progress',reset:'Reset'};
+function render(){const v=V[location.hash.slice(1)]?location.hash.slice(1):'home';$('#app').innerHTML=V[v]();$('#nav').innerHTML=Object.entries(names).map(([k,n])=>`<a href="#${k}" class="${k===v?'on':''}">${n}</a>`).join('')}
+addEventListener('hashchange',()=>{day=iso(new Date());render();scrollTo(0,0)});
+addEventListener('input',e=>{const d=e.target.dataset;if(d.j){const[a,b]=d.j.split('/');(S[a][b]=S[a][b]||{})[d.f]=e.target.value;save()}else if(d.k&&e.target.type==='text'){set(d.k,e.target.value)}});
+function set(p,v){const a=p.split('.'),k=a.pop();(a.length?at(a.join('.')):S)[k]=v;save()}
+addEventListener('change',e=>{const t=e.target,d=t.dataset;
+if(t.id==='day'){day=t.value||iso(new Date());return render()}
+if(d.t!==undefined){(S.log[day]=S.log[day]||{})[S.tasks[d.t].t]=t.checked;save();render();if(pct(day)===100)toast('🎉 All done. I am proud of you.')}
+else if(d.k&&t.type!=='text'){set(d.k,t.type==='checkbox'?t.checked:t.type==='number'?+t.value||1:t.value);render();if(t.checked)toast('🎉 Well done. That is real progress.')}});
+addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const d=b.dataset,a=d.a;
+if(a==='del'){if(d.p==='goals'&&!b.dataset.ok){b.dataset.ok=1;b.textContent='Tap again to delete';return}at(d.p).splice(+d.i,1)}
+if(a==='add'){const v=$('#n-'+CSS.escape(d.n)).value.trim();if(!v)return;(S.lists[d.n]=S.lists[d.n]||[]).push({t:v,done:false})}
+if(a==='task'){const v=$('#nt').value.trim();if(!v)return;S.tasks.push(T(v,$('#nw').value))}
+if(a==='ms')S.goals[d.i].ms.push({t:'',d:'',done:false});
+if(a==='goal')S.goals.push({cat:'New goal',title:'My new goal',why:'',ms:[]});
+if(a==='study'){const t=$('#st').value.trim(),m=+$('#sm').value;if(!t||!(m>0))return toast('Add a topic and the minutes.');S.sessions.push({t,m,d:iso(new Date())});toast('Session saved.')}
+if(a==='open'){day=d.d;render();return scrollTo(0,0)}
+if(a==='backup'){const x=$('#bk');x.value=JSON.stringify(S);x.select();navigator.clipboard?.writeText(x.value).then(()=>toast('Backup copied.'),()=>toast('Copy the selected text.'));return}
+if(a==='restore'){try{const x=JSON.parse($('#bk').value);if(!x.goals||!x.tasks||!x.lists)throw 0;S=x;S.name=S.name||'';toast('Restored.')}catch(e){return toast('Paste a complete backup first.')}}
+save();render()});
+if(!canSave)toast('Saved data could not be opened. Try Chrome.');
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
